@@ -280,6 +280,8 @@ footer{border-top:1px solid var(--brass-d);padding:16px var(--gx2) calc(16px + e
 .item .dots i.on{background:var(--brass-l)}
 @media(hover:none){.item .cb{display:none}}
 @media(prefers-reduced-motion:reduce){.item .phb.car .track{scroll-behavior:auto}}
+.item[draggable=true]{cursor:grab}.item[draggable=true]:active{cursor:grabbing}
+.item.dragging{opacity:.35}.item.over{outline:2px dashed var(--brass-l);outline-offset:-2px}
 </style></head>
 <body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -1116,8 +1118,8 @@ const lines=a=>`<ul>${(a||[]).map(x=>`<li>${e(x)}</li>`).join('')}</ul>`;
 
 const pics=b=>b.imgs&&b.imgs.length?b.imgs:(b.img&&b.img.url?[b.img]:[]);
 const gallery=b=>{const P=pics(b);if(!P.length)return '';
-  if(P.length===1)return `<div class="phb"><button class="th one" data-gal="${e(b.id)}" data-i="0" title="اضغط للتكبير"><img src="${e(P[0].url)}" alt="${e(b.name)}" loading="lazy"></button></div>`;
-  return `<div class="phb car" data-car><div class="track">${P.map((p,i)=>`<button class="th sl" data-gal="${e(b.id)}" data-i="${i}" title="اضغط للتكبير"><img src="${e(p.url)}" alt="${e(b.name)} ${i+1}" loading="lazy"></button>`).join('')}</div><button class="cb p" data-cb="-1" aria-label="السابق">▶</button><button class="cb n" data-cb="1" aria-label="التالي">◀</button><span class="dots">${P.map((_,i)=>`<i${i===0?' class="on"':''}></i>`).join('')}</span></div>`};
+  if(P.length===1)return `<div class="phb"><button class="th one" data-gal="${e(b.id)}" data-i="0" title="اضغط للتكبير"><img draggable="false" src="${e(P[0].url)}" alt="${e(b.name)}" loading="lazy"></button></div>`;
+  return `<div class="phb car" data-car><div class="track">${P.map((p,i)=>`<button class="th sl" data-gal="${e(b.id)}" data-i="${i}" title="اضغط للتكبير"><img draggable="false" src="${e(p.url)}" alt="${e(b.name)} ${i+1}" loading="lazy"></button>`).join('')}</div><button class="cb p" data-cb="-1" aria-label="السابق">▶</button><button class="cb n" data-cb="1" aria-label="التالي">◀</button><span class="dots">${P.map((_,i)=>`<i${i===0?' class="on"':''}></i>`).join('')}</span></div>`};
 function carIdx(t){return Math.round(Math.abs(t.scrollLeft)/Math.max(1,t.clientWidth))}
 function carGo(c,n){const t=c.querySelector('.track'),max=t.children.length-1;n=Math.max(0,Math.min(max,n));t.scrollTo({left:-n*t.clientWidth,behavior:'smooth'})}
 function initCars(){
@@ -1147,6 +1149,7 @@ function openGallery(P,i){
   draw();document.body.appendChild(ov);
 }
 const hasPerm=r=>(r.can||[]).length||(r.cannot||[]).length||r.desc;
+const dragOK=()=>canKind('banned')&&ui.bType==='all'&&!ui.bQ.trim();
 const mvBtns=(x,rows)=>{
   if(ui.rQ.trim()||ui.rStatus!=='all')return '';
   const g=S.members.filter(m=>m.rank===x.rank).sort(ord),i=g.findIndex(m=>m.id===x.id);
@@ -1233,7 +1236,7 @@ banned(){
   const rows=S.banned.filter(b=>(ui.bType==='all'||b.type===ui.bType)&&(!q||(b.name+b.desc).includes(q)));
   return ph("الممنوعات","المواد والأدوات الممنوعة، نوع كل واحدة، ومتى تُسحب.")+`<div class="sheet"><div class="key"><div><span class="tag">غير قانوني</span><br>ممنوع في كل الأحوال. يُسحب فوراً ويترتب عليه إجراء قانوني.</div><div><span class="tag brass">شبه قانوني</span><br>مسموح بشروط أو ترخيص. يُسحب فقط في الحالات المذكورة.</div></div>
   <div class="bar"><input type="search" id="bq" value="${e(ui.bQ)}" placeholder="ابحث في الممنوعات" aria-label="بحث"><div class="chips" role="group" aria-label="النوع">${[['all','الكل'],...Object.entries(S.types)].map(([k,v])=>`<button class="chip" data-bt="${k}" aria-pressed="${k===ui.bType}">${v}</button>`).join('')}</div>${addBtn('banned','إضافة ممنوع')}</div><div class="count">عرض ${rows.length} من ${S.banned.length}</div>
-  <div class="bn">${rows.length?rows.map(b=>`<article class="item ${e(b.type)}">${gallery(b)}<div class="in"><div class="h"><h3>${e(b.name)}</h3><span class="tag ${b.type==='semi'?'brass':''}">${e(S.types[b.type]||b.type)}</span></div>${b.desc?`<p>${e(b.desc)}</p>`:''}${b.scope?`<p><b>النطاق:</b> ${e(b.scope)}</p>`:''}${(b.withdraw||[]).length?`<h4>حالات السحب</h4>${lines(b.withdraw)}`:''}${b.action?`<div class="act">${e(b.action)}</div>`:''}${canKind('banned')?`<div class="acts">${edBtn('banned',b.id)}</div>`:''}</div></article>`).join(''):`<div class="empty">ما في نتائج مطابقة</div>`}</div></div>`;
+  <div class="bn">${rows.length?rows.map(b=>`<article class="item ${e(b.type)}"${dragOK()?` draggable="true" data-bid="${e(b.id)}"`:''}>${gallery(b)}<div class="in"><div class="h"><h3>${e(b.name)}</h3><span class="tag ${b.type==='semi'?'brass':''}">${e(S.types[b.type]||b.type)}</span></div>${b.desc?`<p>${e(b.desc)}</p>`:''}${b.scope?`<p><b>النطاق:</b> ${e(b.scope)}</p>`:''}${(b.withdraw||[]).length?`<h4>حالات السحب</h4>${lines(b.withdraw)}`:''}${b.action?`<div class="act">${e(b.action)}</div>`:''}${canKind('banned')?`<div class="acts">${edBtn('banned',b.id)}</div>`:''}</div></article>`).join(''):`<div class="empty">ما في نتائج مطابقة</div>`}</div></div>`;
 }};
 
 /* ---------- render ---------- */
@@ -1277,7 +1280,7 @@ async function meDialog(){
 }
 function loginDialog(){
   const ov=document.createElement('div');ov.className='ov';let mode='in';
-  const draw=()=>{ov.innerHTML=`<form class="sheet dlg" novalidate><h2>${mode==='in'?'تسجيل الدخول':'إنشاء حساب'}</h2>${mode==='up'?'<div class="fld"><label for="a_n">الاسم</label><input id="a_n" type="text" autocomplete="name"></div>':''}<div class="fld"><label for="a_e">البريد الإلكتروني</label><input id="a_e" type="email" dir="ltr" autocomplete="email"></div><div class="fld"><label for="a_p">كلمة المرور</label><input id="a_p" type="password" dir="ltr" autocomplete="${mode==='in'?'current-password':'new-password'}"><small>${mode==='up'?'6 أحرف على الأقل. الحساب الجديد يبدأ كمشاهد، والمدير يرفع صلاحيته.':''}</small></div><div class="err" id="er" hidden></div><div class="foot"><button class="btn" type="submit">${mode==='in'?'دخول':'إنشاء الحساب'}</button><button class="btn ghost" type="button" data-oa="discord">Discord</button><button class="btn ghost" type="button" data-oa="google">Google</button><button class="btn ghost" type="button" id="cn">إلغاء</button><span class="sp"></span><button class="lnk" type="button" id="sw">${mode==='in'?'ليس لدي حساب':'لدي حساب'}</button></div></form>`;
+  const draw=()=>{ov.innerHTML=`<form class="sheet dlg" novalidate><h2>${mode==='in'?'تسجيل الدخول':'إنشاء حساب'}</h2>${mode==='up'?'<div class="fld"><label for="a_n">الاسم</label><input id="a_n" type="text" autocomplete="name"></div>':''}<div class="fld"><label for="a_e">البريد الإلكتروني</label><input id="a_e" type="email" dir="ltr" autocomplete="email"></div><div class="fld"><label for="a_p">كلمة المرور</label><input id="a_p" type="password" dir="ltr" autocomplete="${mode==='in'?'current-password':'new-password'}"><small>${mode==='up'?'6 أحرف على الأقل. الحساب الجديد يبدأ كمشاهد، والمدير يرفع صلاحيته.':''}</small></div><div class="err" id="er" hidden></div><div class="foot"><button class="btn" type="submit">${mode==='in'?'دخول':'إنشاء الحساب'}</button><button class="btn ghost" type="button" data-oa="discord">Discord</button><button class="btn ghost" type="button" data-oa="google">Google</button><button class="btn ghost" type="button" id="cn">إلغاء</button><span class="sp"></span><button class="lnk" type="button" id="sw">${mode==='in'?'ما عندي حساب':'عندي حساب'}</button></div></form>`;
     ov.querySelectorAll('[data-oa]').forEach(x=>x.onclick=async()=>{try{await caps.auth.oauth(x.dataset.oa)}catch(err){const er=$('#er',ov);er.textContent='تعذر الدخول، تأكد من تفعيل هذه الطريقة في الإعدادات';er.hidden=false}});$('#cn',ov).onclick=()=>ov.remove();$('#sw',ov).onclick=()=>{mode=mode==='in'?'up':'in';draw()};
     $('form',ov).onsubmit=async ev=>{ev.preventDefault();const er=$('#er',ov);er.hidden=true;
       try{const em=$('#a_e',ov).value.trim(),pw=$('#a_p',ov).value;
@@ -1403,6 +1406,23 @@ render();
     listen();render();
   }catch(_){}
 })();
+/* ترتيب الممنوعات بالسحب والإفلات */
+let dragId=null;
+async function dropBanned(from,to){
+  if(!from||!to||from===to)return;
+  await ensureSeeded();
+  const g=[...S.banned].sort((a,b)=>(a.o||0)-(b.o||0)),i=g.findIndex(x=>x.id===from),j=g.findIndex(x=>x.id===to);
+  if(i<0||j<0)return;
+  const [m]=g.splice(i,1);g.splice(j,0,m);
+  const jobs=[];g.forEach((x,k)=>{if(x.o!==k){x.o=k;jobs.push(save('banned',{...x}))}});
+  S.banned=g;render();
+  const r=await Promise.all(jobs);if(r.some(v=>!v))toast('تعذر حفظ الترتيب');
+}
+document.addEventListener('dragstart',ev=>{const a=ev.target.closest&&ev.target.closest('[data-bid]');if(!a)return;dragId=a.dataset.bid;ev.dataTransfer.effectAllowed='move';try{ev.dataTransfer.setData('text/plain',dragId)}catch(_){}setTimeout(()=>a.classList.add('dragging'),0)});
+document.addEventListener('dragover',ev=>{if(!dragId)return;const a=ev.target.closest&&ev.target.closest('[data-bid]');if(!a)return;ev.preventDefault();ev.dataTransfer.dropEffect='move';document.querySelectorAll('.item.over').forEach(x=>{if(x!==a)x.classList.remove('over')});if(a.dataset.bid!==dragId)a.classList.add('over')});
+document.addEventListener('drop',ev=>{if(!dragId)return;const a=ev.target.closest&&ev.target.closest('[data-bid]');ev.preventDefault();const f=dragId;dragId=null;if(a)dropBanned(f,a.dataset.bid)});
+document.addEventListener('dragend',()=>{dragId=null;document.querySelectorAll('.item.dragging,.item.over').forEach(x=>x.classList.remove('dragging','over'))});
+
 })();
 </script>
 </body></html>
